@@ -1,0 +1,20 @@
+{
+  "name": "Electroya",
+  "short_name": "Electroya",
+  "description": "Gestión de clientes, ventas y cobranzas",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#153e75",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
