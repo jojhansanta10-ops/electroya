@@ -35,6 +35,21 @@ footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1p
 <body>
 <header><div class="top"><div><div class="brand">Electroya</div><div class="sub">Gestión de clientes y cobranzas</div></div><button id="installApp" class="btn secondary" style="display:none;background:#fff;color:#153e75" onclick="installElectroya()">Instalar</button><div aria-hidden="true" style="font-size:27px">▦</div></div></header>
 <main>
+
+<section class="card" id="cloudAuth">
+  <h2 style="margin-top:0">Sincronización entre dispositivos</h2>
+  <p class="muted" id="cloudStatus">Ingresá con la misma cuenta en tus teléfonos para sincronizar Electroya.</p>
+  <div id="cloudLogin">
+    <label>Correo electrónico</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="tu correo">
+    <label>Contraseña de Electroya</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Elegí una contraseña para tu cuenta">
+    <div class="actions" style="margin-top:12px">
+      <button class="btn" type="button" onclick="cloudSignIn()">Iniciar sesión</button>
+      <button class="btn secondary" type="button" onclick="cloudSignUp()">Crear cuenta</button>
+    </div>
+    <p class="muted">Usá el mismo correo y contraseña en el otro celular. Esta cuenta es independiente de tu contraseña de Supabase.</p>
+  </div>
+  <div id="cloudSignedIn" class="hidden"><div class="actions"><button class="btn secondary" type="button" onclick="cloudSignOut()">Cerrar sesión</button><button class="btn secondary" type="button" onclick="syncCloudNow()">Sincronizar ahora</button></div></div>
+</section>
 <nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><button class="tab active" id="tab-home" onclick="showPage('home')">Inicio</button><button class="tab" id="tab-clients" onclick="showPage('clients')">Clientes</button><button class="tab" id="tab-sales" onclick="showPage('sales')">Nueva venta</button><button class="tab" id="tab-history" onclick="showPage('history')">Ventas</button><button class="tab" id="tab-capital" onclick="showPage('capital')">Capital</button></nav>
 <section id="page-home">
 <h2>Resumen del negocio</h2><p class="muted">Estado actualizado de tus clientes</p>
@@ -89,11 +104,31 @@ footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1p
 </main>
 <footer>Los datos se guardan en este dispositivo. Hacé copias de seguridad periódicas.</footer>
 <div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()"><div class="sheet"><div class="sheethead"><h2 id="modalTitle" style="margin:0">Nuevo cliente</h2><button class="close" onclick="closeModal()">×</button></div><div id="modalBody"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const KEY='electroya_v1';
+const SUPABASE_URL='https://jzxdxsbyussluynpwnko.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_QbAGIkR4OG53rMNd6ientw_ogbFbrk_';
+let cloud=null,cloudUser=null,cloudReady=false,cloudChannel=null,cloudApplying=false;
+try{if(window.supabase?.createClient)cloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)}catch(err){console.error('No se pudo iniciar la conexión en la nube',err)}
 let db=JSON.parse(localStorage.getItem(KEY)||'{"clients":[],"nextId":1}');
 db.clients=db.clients||[];db.nextId=db.nextId||1;db.capitalBase=Number(db.capitalBase)||0;db.capitalMovements=db.capitalMovements||[];
-function persist(){localStorage.setItem(KEY,JSON.stringify(db));refresh()}
+function cloudStatus(message){const el=document.getElementById('cloudStatus');if(el)el.textContent=message}
+function updateCloudUI(){const logged=!!cloudUser;document.getElementById('cloudLogin')?.classList.toggle('hidden',logged);document.getElementById('cloudSignedIn')?.classList.toggle('hidden',!logged);cloudStatus(logged?'Sesión iniciada: '+cloudUser.email+'. Los cambios se sincronizan con la nube.':'Ingresá con la misma cuenta en tus teléfonos para sincronizar Electroya.')}
+async function cloudSignIn(){if(!cloud)return alert('No se pudo cargar el servicio de sincronización. Revisá tu conexión.');const email=document.getElementById('cloudEmail').value.trim(),password=document.getElementById('cloudPassword').value;if(!email||!password)return alert('Ingresá tu correo y contraseña.');cloudStatus('Iniciando sesión…');const {error}=await cloud.auth.signInWithPassword({email,password});if(error){cloudStatus('No se pudo iniciar sesión.');alert(error.message)}}
+async function cloudSignUp(){if(!cloud)return alert('No se pudo cargar el servicio de sincronización. Revisá tu conexión.');const email=document.getElementById('cloudEmail').value.trim(),password=document.getElementById('cloudPassword').value;if(!email||password.length<8)return alert('Ingresá un correo y una contraseña de al menos 8 caracteres.');cloudStatus('Creando cuenta…');const {data,error}=await cloud.auth.signUp({email,password});if(error){cloudStatus('No se pudo crear la cuenta.');return alert(error.message)}if(!data.session)cloudStatus('Cuenta creada. Revisá tu correo para confirmar la dirección y después iniciá sesión.')}
+async function cloudSignOut(){if(!cloud)return;await cloud.auth.signOut();cloudUser=null;cloudReady=false;if(cloudChannel){await cloud.removeChannel(cloudChannel);cloudChannel=null}updateCloudUI()}
+async function syncCloudNow(){if(!cloudUser)return;await saveCloudData();cloudStatus('Sincronización solicitada.')}
+function hasLocalData(d){return !!((d.clients||[]).length||(d.capitalMovements||[]).length||Number(d.capitalBase||0))}
+async function saveCloudData(){if(!cloud||!cloudUser||!cloudReady||cloudApplying)return;const payload={user_id:cloudUser.id,data:db,updated_at:new Date().toISOString()};const {error}=await cloud.from('electroya_data').upsert(payload,{onConflict:'user_id'});if(error){cloudStatus('Error al sincronizar: '+error.message);return}cloudStatus('Sincronizado · '+cloudUser.email)}
+async function loadCloudData(){if(!cloud||!cloudUser)return;cloudReady=false;cloudStatus('Buscando los datos guardados en la nube…');const {data,error}=await cloud.from('electroya_data').select('data').eq('user_id',cloudUser.id).maybeSingle();if(error){cloudStatus('No se pudo leer la nube: '+error.message+' · Revisá que hayas ejecutado el SQL de configuración.');return}
+if(data&&data.data){if(hasLocalData(db)){localStorage.setItem(KEY+'_backup_before_cloud',JSON.stringify(db));const useLocal=confirm('Este teléfono ya tiene datos y la nube también. Se guardó una copia local de seguridad. ¿Querés SUBIR los datos de este teléfono y reemplazar los de la nube? Elegí Cancelar para conservar y cargar los datos de la nube.');if(useLocal){cloudReady=true;await saveCloudData()}else{cloudApplying=true;db=data.data;localStorage.setItem(KEY,JSON.stringify(db));cloudApplying=false;refresh();cloudReady=true;cloudStatus('Datos de la nube cargados en este teléfono.')}}else{cloudApplying=true;db=data.data;localStorage.setItem(KEY,JSON.stringify(db));cloudApplying=false;refresh();cloudReady=true;cloudStatus('Datos de la nube cargados en este teléfono.')}}
+else{cloudReady=true;await saveCloudData();cloudStatus('Datos de este teléfono guardados por primera vez en la nube.') }
+if(cloudChannel)await cloud.removeChannel(cloudChannel);
+cloudChannel=cloud.channel('electroya-'+cloudUser.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'electroya_data',filter:'user_id=eq.'+cloudUser.id},payload=>{if(!cloudReady||!payload.new?.data)return;const incoming=JSON.stringify(payload.new.data);if(incoming===JSON.stringify(db))return;cloudApplying=true;db=payload.new.data;localStorage.setItem(KEY,incoming);cloudApplying=false;refresh();cloudStatus('Datos actualizados desde otro dispositivo.')}).subscribe();
+}
+if(cloud){cloud.auth.onAuthStateChange((event,session)=>{cloudUser=session?.user||null;updateCloudUI();if(cloudUser)setTimeout(()=>loadCloudData(),0);else{cloudReady=false;if(cloudChannel){cloud.removeChannel(cloudChannel);cloudChannel=null}}})}
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));refresh();if(cloudReady)saveCloudData()}
 function capitalTotals(){let m=db.capitalMovements||[];return {sales:m.filter(x=>x.type==='sale').reduce((a,x)=>a+x.amount,0),payments:m.filter(x=>x.type==='payment').reduce((a,x)=>a+x.amount,0),expenses:m.filter(x=>x.type==='expense').reduce((a,x)=>a+x.amount,0)}}
 function capitalBalance(){let t=capitalTotals();return db.capitalBase-t.sales+t.payments-t.expenses}
 function addCapitalMove(type,amount,description){db.capitalMovements=db.capitalMovements||[];db.capitalMovements.push({type,amount:Number(amount),description,date:new Date().toISOString()})}
