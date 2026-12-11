@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Electroya">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>Electroya</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -33,7 +33,7 @@ footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1p
 </style>
 </head>
 <body>
-<header><div class="top"><div><div class="brand">Electroya</div><div class="sub">Gestión de clientes y cobranzas</div></div><div aria-hidden="true" style="font-size:27px">▦</div></div></header>
+<header><div class="top"><div><div class="brand">Electroya</div><div class="sub">Gestión de clientes y cobranzas</div></div><button id="installApp" class="btn secondary" style="display:none;background:#fff;color:#153e75" onclick="installElectroya()">Instalar</button><div aria-hidden="true" style="font-size:27px">▦</div></div></header>
 <main>
 <nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><button class="tab active" id="tab-home" onclick="showPage('home')">Inicio</button><button class="tab" id="tab-clients" onclick="showPage('clients')">Clientes</button><button class="tab" id="tab-sales" onclick="showPage('sales')">Nueva venta</button><button class="tab" id="tab-history" onclick="showPage('history')">Ventas</button><button class="tab" id="tab-capital" onclick="showPage('capital')">Capital</button></nav>
 <section id="page-home">
@@ -135,6 +135,12 @@ function money(n){return new Intl.NumberFormat('es-AR',{style:'currency',currenc
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
 function exportBackup(){let blob=new Blob([JSON.stringify({...db,backupCreatedAt:new Date().toISOString()},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='electroya-copia-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
 function restoreBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!Array.isArray(d.clients)||!Number.isInteger(d.nextId))throw Error();if(!confirm('La restauración reemplazará los datos actuales. ¿Continuar?'))return;db={...d,clients:d.clients,nextId:d.nextId,capitalBase:Number(d.capitalBase)||0,capitalMovements:Array.isArray(d.capitalMovements)?d.capitalMovements:[]};persist();alert('Copia restaurada.')}catch(_){alert('El archivo no parece ser una copia válida de Electroya.')}e.target.value=''};r.readAsText(f)}
+
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=document.getElementById('installApp');if(b)b.style.display='block'});
+async function installElectroya(){if(!deferredInstallPrompt){alert('En Chrome: menú ⋮ → Instalar aplicación o Añadir a pantalla principal.');return}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;const b=document.getElementById('installApp');if(b)b.style.display='none'}
+window.addEventListener('appinstalled',()=>{const b=document.getElementById('installApp');if(b)b.style.display='none'});
+
 refresh();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
