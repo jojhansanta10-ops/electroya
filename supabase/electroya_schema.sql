@@ -28,3 +28,16 @@ using (auth.uid() = user_id)
 with check (auth.uid() = user_id);
 
 grant select, insert, update on public.electroya_data to authenticated;
+
+-- Habilitar avisos en tiempo real para que otros teléfonos reciban cambios.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'electroya_data'
+  ) then
+    alter publication supabase_realtime add table public.electroya_data;
+  end if;
+end $$;
