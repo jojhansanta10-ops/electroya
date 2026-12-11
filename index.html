@@ -61,12 +61,12 @@ footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1p
 </div>
 <div class="card"><h2 style="margin-top:0">Cobranza de hoy</h2><div class="row"><span class="muted">Clientes con pago registrado</span><b id="paidSummary">0</b></div><div class="row"><span class="muted">Pendientes de pago</span><b id="pending">0</b></div><p class="muted">Un cliente cuenta como “pagó hoy” si registraste al menos un pago hoy, incluso si fue parcial.</p></div>
 <div class="card"><h2 style="margin-top:0">Clientes listos para cobrar</h2><p class="muted">Clientes con saldo pendiente. Los vencidos aparecen primero.</p><div id="collectList"><div class="empty">No hay clientes con pagos pendientes.</div></div></div>
-<div class="actions"><button class="btn" onclick="showPage('clients');openNew()">+ Agregar cliente</button><button class="btn secondary" onclick="exportBackup()">Descargar copia</button></div>
+<div class="actions"><button class="btn secondary" onclick="exportBackup()">Descargar copia</button></div>
 </section>
 <section id="page-clients" class="hidden">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="margin-bottom:3px">Clientes</h2><div class="muted" id="clientCount">0 registrados</div></div><button class="btn" onclick="openNew()">+ Agregar</button></div>
+<div><h2 style="margin-bottom:3px">Clientes</h2><div class="muted" id="clientCount">0 registrados</div></div>
 <input class="search" id="search" placeholder="Buscar por nombre, apellido o teléfono" oninput="renderClients()" aria-label="Buscar clientes">
-<div class="card" id="clientList"><div class="empty">Todavía no hay clientes. Tocá “Agregar” para registrar el primero.</div></div>
+<div class="card" id="clientList"><div class="empty">Todavía no hay clientes. Para registrar uno nuevo, entrá en Nueva venta y tocá “Agregar cliente”.</div></div>
 <div class="actions"><button class="btn secondary" onclick="exportBackup()">Descargar copia de seguridad</button><button class="btn secondary" onclick="document.getElementById('restoreFile').click()">Restaurar copia</button><input id="restoreFile" class="hidden" type="file" accept="application/json" onchange="restoreBackup(event)"></div>
 </section>
 <section id="page-sales" class="hidden">
